@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { API_CSP } from "./lib/csp";
 
 /**
  * Security headers applied to every response.
@@ -36,17 +37,21 @@ const framingHeaders =
     : [];
 
 /**
- * Content Security Policy, reporting mode only.
+ * Content Security Policy.
  *
- * App Router injects inline bootstrap scripts for hydration, so enforcing a
- * CSP without a per-request nonce breaks the page. A nonce requires
- * `middleware.ts` and forces every route to render dynamically, which is
- * planned together with authentication (SEC-01, phase 1). Until then the
- * policy runs in `Content-Security-Policy-Report-Only`: violations are
- * reported by the browser without blocking anything, which gives us the data
- * needed to tighten the policy before enforcing it.
+ * Pages that run JavaScript (/dashboard, /admin, /login) get a per-request
+ * nonce from `middleware.ts` — a static policy cannot describe inline
+ * bootstrap scripts without allowing `'unsafe-inline'` for scripts, which
+ * defeats the point.
+ *
+ * Two surfaces stay here, because they never pass through that middleware:
+ *
+ * - API routes: they return JSON, so the strictest possible policy applies.
+ * - The landing page: it is statically prerendered, and adding a nonce would
+ *   force it to render dynamically on every request. It gets the report-only
+ *   policy below until it earns a nonce.
  */
-const contentSecurityPolicy = [
+const staticLandingCsp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
@@ -57,6 +62,7 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
+  "report-uri /api/csp-report",
   "upgrade-insecure-requests",
 ].join("; ");
 
@@ -69,12 +75,18 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
+        headers: [...securityHeaders, ...framingHeaders],
+      },
+      {
+        source: "/api/:path*",
+        headers: [{ key: "Content-Security-Policy", value: API_CSP }],
+      },
+      {
+        source: "/",
         headers: [
-          ...securityHeaders,
-          ...framingHeaders,
           {
             key: "Content-Security-Policy-Report-Only",
-            value: contentSecurityPolicy,
+            value: staticLandingCsp,
           },
         ],
       },
