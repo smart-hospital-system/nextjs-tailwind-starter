@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { getDb } from "@/db";
+import { safeRecordAuditEvent } from "@/lib/audit/log";
 import { authSchema } from "@/db/schema";
 import { getServerEnv } from "./env";
 
@@ -53,6 +54,26 @@ function createAuth() {
       enabled: true,
       window: 60,
       max: 20,
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Every successful sign-in leaves a trail: who, when, from where.
+          // Best-effort so a broken audit table cannot block authentication
+          // itself; the failure is logged loudly instead.
+          after: async (session) => {
+            await safeRecordAuditEvent(getDb(), {
+              actorId: session.userId,
+              action: "auth.login",
+              outcome: "success",
+              resourceType: "session",
+              resourceId: session.id,
+              ipAddress: session.ipAddress ?? null,
+              userAgent: session.userAgent ?? null,
+            });
+          },
+        },
+      },
     },
     plugins: [nextCookies()],
   });

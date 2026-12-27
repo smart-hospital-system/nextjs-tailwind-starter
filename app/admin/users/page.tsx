@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ForbiddenNotice } from "@/components/forbidden-notice";
+import { getDb } from "@/db";
+import { safeRecordAuditEvent } from "@/lib/audit/log";
 import { requireActor } from "@/lib/authz/actor";
 import { ForbiddenError, UnauthorizedError } from "@/lib/authz/errors";
 import { ROLE_LABELS } from "@/lib/authz/roles";
@@ -25,6 +27,13 @@ export default async function AdminUsersPage() {
       redirect("/login?next=/admin/users");
     }
     if (error instanceof ForbiddenError) {
+      // Denied access attempts are themselves security events.
+      await safeRecordAuditEvent(getDb(), {
+        action: "authz.denied",
+        outcome: "denied",
+        resourceType: error.resource,
+        metadata: { attempted: error.action, path: "/admin/users" },
+      });
       return <ForbiddenNotice resource="فهرست کاربران" />;
     }
     throw error;

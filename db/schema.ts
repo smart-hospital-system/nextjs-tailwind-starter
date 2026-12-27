@@ -143,6 +143,8 @@ export const auditLog = pgTable(
     actorId: text("actor_id").references(() => user.id, { onDelete: "set null" }),
     actorEmail: text("actor_email"),
     action: text("action").notNull(),
+    /** success | failure | denied */
+    outcome: text("outcome").notNull().default("success"),
     resourceType: text("resource_type").notNull(),
     resourceId: text("resource_id"),
     ipAddress: text("ip_address"),
@@ -159,6 +161,7 @@ export const auditLog = pgTable(
     index("audit_log_created_at_idx").on(table.createdAt),
     index("audit_log_actor_id_idx").on(table.actorId),
     index("audit_log_resource_idx").on(table.resourceType, table.resourceId),
+    index("audit_log_outcome_idx").on(table.outcome),
   ],
 );
 
