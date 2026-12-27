@@ -15,6 +15,9 @@ const PUBLIC_ROUTES: Record<string, string> = {
   "app/api/auth/[...all]/route.ts":
     "Better-Auth's own endpoints (sign-in, sign-out, session). Authentication " +
     "happens inside Better-Auth; adding our guard here would block login.",
+  "app/api/csp-report/route.ts":
+    "Public by design: browsers post CSP violation reports without a session, " +
+    "and the handler reads no application data and returns none.",
   "app/api/hello/route.ts":
     "Unauthenticated demo endpoint inherited from the starter template; " +
     "returns no application data. Tracked as BUG-05/cleanup.",

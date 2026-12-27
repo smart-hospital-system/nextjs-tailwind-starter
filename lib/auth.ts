@@ -1,9 +1,9 @@
-import { hash, verify } from "@node-rs/argon2";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { getDb } from "@/db";
 import { safeRecordAuditEvent } from "@/lib/audit/log";
+import { hashPassword, verifyPassword } from "@/lib/password";
 import { authSchema } from "@/db/schema";
 import { getServerEnv } from "./env";
 
@@ -27,13 +27,16 @@ function createAuth() {
     baseURL: env.BETTER_AUTH_URL,
     emailAndPassword: {
       enabled: true,
+      // Hospital accounts are provisioned by an administrator
+      // (`npm run user:create`), never self-service.
+      disableSignUp: true,
       minPasswordLength: 12,
       autoSignIn: true,
       password: {
-        // Argon2id with OWASP-recommended parameters (19 MiB, t=2, p=1).
-        hash: (password: string) =>
-          hash(password, { memoryCost: 19_456, timeCost: 2, parallelism: 1 }),
-        verify: ({ hash: storedHash, password }) => verify(storedHash, password),
+        // Argon2id, parameters shared with the provisioning script so hashes
+        // are interchangeable (lib/password.ts).
+        hash: hashPassword,
+        verify: ({ hash, password }) => verifyPassword(hash, password),
       },
     },
     session: {
